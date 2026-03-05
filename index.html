@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黏玉米全流程控制与追溯平台</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+<!-- 登录页 -->
+<div id="loginPage" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+    <div class="bg-white p-8 rounded-2xl shadow-2xl w-96 fade-in">
+        <div class="text-center mb-8">
+            <i class="fas fa-seedling text-6xl text-green-500 mb-4"></i>
+            <h1 class="text-2xl font-bold text-gray-800">黏玉米全流程控制平台</h1>
+            <p class="text-gray-500 mt-2">中农发牡丹江军马场</p>
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2">用户名</label>
+            <input type="text" id="usernameInput" 
+                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                   placeholder="admin 或 op1-op20">
+        </div>
+        <button onclick="login()" 
+                class="w-full bg-green-500 text-white py-3 rounded-lg hover:bg-green-600 transition">
+            <i class="fas fa-sign-in-alt mr-2"></i>登录
+        </button>
+        <button onclick="resetData()" 
+                class="w-full bg-orange-500 text-white py-3 rounded-lg hover:bg-orange-600 transition mt-3">
+            <i class="fas fa-redo mr-2"></i>重置示例数据
+        </button>
+        <div class="mt-4 text-center text-sm text-gray-500">
+            <p>管理员: admin</p>
+            <p>操作员: op1 ~ op20</p>
+        </div>
+    </div>
+</div>
+
+<!-- 操作端页面 -->
+<div id="operatorPage" class="hidden min-h-screen">
+    <nav class="bg-green-600 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold"><i class="fas fa-leaf mr-2"></i>操作端</h1>
+                <p class="text-sm" id="operatorPlotName"></p>
+            </div>
+            <button onclick="logout()" class="bg-green-700 px-4 py-2 rounded hover:bg-green-800 transition">
+                <i class="fas fa-sign-out-alt mr-2"></i>退出
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container mx-auto p-4">
+        <!-- 当前日期提示 -->
+        <div class="bg-blue-100 border-l-4 border-blue-500 p-4 mb-4 rounded">
+            <p class="text-blue-700"><i class="fas fa-calendar-alt mr-2"></i>模拟日期: <span class="font-bold">2026年5月10日</span></p>
+        </div>
+        
+        <!-- 搜索和筛选 -->
+        <div class="bg-white p-4 rounded-lg shadow mb-4">
+            <div class="flex gap-4">
+                <input type="text" id="taskSearch" placeholder="搜索任务..." 
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                       oninput="filterTasks()">
+                <select id="taskFilter" onchange="filterTasks()" 
+                        class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <option value="all">全部任务</option>
+                    <option value="pending">待办</option>
+                    <option value="completed">已完成</option>
+                    <option value="overdue">逾期</option>
+                    <option value="warning">预警</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- 任务列表 -->
+        <div id="taskList" class="space-y-3"></div>
+    </div>
+</div>
+
+<!-- 管理端页面 -->
+<div id="managerPage" class="hidden min-h-screen">
+    <nav class="bg-green-600 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold"><i class="fas fa-user-shield mr-2"></i>管理端</h1>
+                <p class="text-sm">中农发牡丹江军马场</p>
+            </div>
+            <button onclick="logout()" class="bg-green-700 px-4 py-2 rounded hover:bg-green-800 transition">
+                <i class="fas fa-sign-out-alt mr-2"></i>退出
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container mx-auto p-4">
+        <!-- 当前日期提示 -->
+        <div class="bg-blue-100 border-l-4 border-blue-500 p-4 mb-4 rounded">
+            <p class="text-blue-700"><i class="fas fa-calendar-alt mr-2"></i>模拟日期: <span class="font-bold">2026年5月10日</span></p>
+        </div>
+        
+        <!-- 数据统计卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">全场平均分</p>
+                        <p class="text-3xl font-bold" id="avgScore">100</p>
+                    </div>
+                    <i class="fas fa-star text-yellow-400 text-4xl"></i>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">黄色预警</p>
+                        <p class="text-3xl font-bold text-yellow-500" id="yellowWarnings">0</p>
+                    </div>
+                    <i class="fas fa-exclamation-triangle text-yellow-400 text-4xl"></i>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">橙色预警</p>
+                        <p class="text-3xl font-bold text-orange-500" id="orangeWarnings">0</p>
+                    </div>
+                    <i class="fas fa-exclamation-circle text-orange-400 text-4xl"></i>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">红色预警</p>
+                        <p class="text-3xl font-bold text-red-500" id="redWarnings">0</p>
+                    </div>
+                    <i class="fas fa-exclamation text-red-400 text-4xl"></i>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 任务对比按钮 -->
+        <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow-lg p-6 mb-6">
+            <div class="flex items-center justify-between text-white">
+                <div>
+                    <h3 class="text-xl font-bold mb-2"><i class="fas fa-columns mr-2"></i>任务横向对比</h3>
+                    <p class="text-blue-100">查看20个地块对同一任务的完成情况</p>
+                </div>
+                <button onclick="showTaskComparison()" 
+                        class="bg-white text-blue-600 px-6 py-3 rounded-lg hover:bg-blue-50 transition font-bold">
+                    <i class="fas fa-chart-bar mr-2"></i>进入对比分析
+                </button>
+            </div>
+        </div>
+        
+        <!-- 地块表格 -->
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-xl font-bold mb-4"><i class="fas fa-table mr-2"></i>地块管理</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-green-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left">地块编号</th>
+                            <th class="px-4 py-3 text-left">地块名称</th>
+                            <th class="px-4 py-3 text-center">当前分数</th>
+                            <th class="px-4 py-3 text-center">预警统计</th>
+                            <th class="px-4 py-3 text-center">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="plotTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 地块详情页 -->
+<div id="plotDetailPage" class="hidden min-h-screen">
+    <nav class="bg-green-600 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold" id="plotDetailTitle"></h1>
+            </div>
+            <button onclick="backToManager()" class="bg-green-700 px-4 py-2 rounded hover:bg-green-800 transition">
+                <i class="fas fa-arrow-left mr-2"></i>返回
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container mx-auto p-4">
+        <!-- 地块信息卡片 -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="text-center">
+                    <p class="text-gray-500 mb-2">地块分数</p>
+                    <p class="text-4xl font-bold" id="plotDetailScore">100</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-gray-500 mb-2">黄色预警</p>
+                    <p class="text-4xl font-bold text-yellow-500" id="plotDetailYellow">0</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-gray-500 mb-2">橙色预警</p>
+                    <p class="text-4xl font-bold text-orange-500" id="plotDetailOrange">0</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-gray-500 mb-2">红色预警</p>
+                    <p class="text-4xl font-bold text-red-500" id="plotDetailRed">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 甘特图 -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-xl font-bold mb-4"><i class="fas fa-chart-bar mr-2"></i>任务进度甘特图</h2>
+            <div style="height: 400px; position: relative;">
+                <canvas id="ganttChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- 任务列表 -->
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-xl font-bold mb-4"><i class="fas fa-tasks mr-2"></i>任务详情</h2>
+            <div id="plotTaskList" class="space-y-4"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 任务对比页 -->
+<div id="taskComparisonPage" class="hidden min-h-screen">
+    <nav class="bg-blue-600 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold"><i class="fas fa-columns mr-2"></i>任务横向对比</h1>
+                <p class="text-sm">比较20个地块的任务完成情况</p>
+            </div>
+            <button onclick="backToManagerFromComparison()" class="bg-blue-700 px-4 py-2 rounded hover:bg-blue-800 transition">
+                <i class="fas fa-arrow-left mr-2"></i>返回
+            </button>
+        </div>
+    </nav>
+    
+    <div class="container mx-auto p-4">
+        <!-- 任务选择器 -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-xl font-bold mb-4"><i class="fas fa-tasks mr-2"></i>选择任务节点</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">按阶段筛选</label>
+                    <select id="periodFilter" onchange="filterTasksByPeriod()" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">全部阶段</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">搜索任务</label>
+                    <input type="text" id="comparisonTaskSearch" placeholder="输入任务名称..." 
+                           oninput="filterTasksByPeriod()"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+        </div>
+        
+        <!-- 任务列表 -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h3 class="text-lg font-bold mb-4">任务列表 (点击查看对比)</h3>
+            <div id="comparisonTaskList" class="space-y-2"></div>
+        </div>
+        
+        <!-- 对比结果 -->
+        <div id="comparisonResult" class="hidden">
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold" id="comparisonTaskTitle"></h2>
+                    <div class="flex gap-2">
+                        <button onclick="exportComparison()" 
+                                class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 transition text-sm">
+                            <i class="fas fa-download mr-1"></i>导出对比
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 统计概览 -->
+                <div class="grid grid-cols-5 gap-4 mb-6">
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <p class="text-gray-600 text-sm">已完成</p>
+                        <p class="text-2xl font-bold text-green-600" id="completedCount">0</p>
+                    </div>
+                    <div class="bg-yellow-50 p-4 rounded-lg">
+                        <p class="text-gray-600 text-sm">待办</p>
+                        <p class="text-2xl font-bold text-yellow-600" id="pendingCount">0</p>
+                    </div>
+                    <div class="bg-red-50 p-4 rounded-lg">
+                        <p class="text-gray-600 text-sm">逾期</p>
+                        <p class="text-2xl font-bold text-red-600" id="overdueCount">0</p>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-gray-600 text-sm">完成率</p>
+                        <p class="text-2xl font-bold text-blue-600" id="completionRate">0%</p>
+                    </div>
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <p class="text-gray-600 text-sm">平均质量分</p>
+                        <p class="text-2xl font-bold text-purple-600" id="avgQualityScore">0</p>
+                    </div>
+                </div>
+                
+                <!-- 内容质量预警统计 -->
+                <div class="bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-lg mb-6">
+                    <h3 class="font-bold mb-3 flex items-center">
+                        <i class="fas fa-shield-alt mr-2 text-purple-600"></i>
+                        操作内容质量预警
+                    </h3>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-green-500 rounded-full mr-2"></div>
+                            <div>
+                                <span class="text-sm text-gray-600">优秀</span>
+                                <span class="font-bold text-green-600 ml-2" id="excellentCount">0</span>
+                                <span class="text-xs text-gray-500">个地块</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-yellow-500 rounded-full mr-2"></div>
+                            <div>
+                                <span class="text-sm text-gray-600">警告</span>
+                                <span class="font-bold text-yellow-600 ml-2" id="warningCount">0</span>
+                                <span class="text-xs text-gray-500">个地块</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-red-500 rounded-full mr-2"></div>
+                            <div>
+                                <span class="text-sm text-gray-600">严重</span>
+                                <span class="font-bold text-red-600 ml-2" id="severeCount">0</span>
+                                <span class="text-xs text-gray-500">个地块</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 对比表格 -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-blue-50">
+                            <tr>
+                                <th class="px-3 py-3 text-left sticky left-0 bg-blue-50 z-10">地块</th>
+                                <th class="px-3 py-3 text-center">状态</th>
+                                <th class="px-3 py-3 text-center">质量评分</th>
+                                <th class="px-3 py-3 text-left">操作内容</th>
+                                <th class="px-3 py-3 text-center">照片</th>
+                                <th class="px-3 py-3 text-center">扣分</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparisonTableBody"></tbody>
+                    </table>
+                </div>
+                
+                <!-- 评分说明 -->
+                <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+                    <h4 class="font-bold text-sm mb-2"><i class="fas fa-info-circle mr-1"></i>质量评分说明</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <span class="font-bold text-green-600">🟢 优秀 (80-100分)</span>
+                            <p class="text-gray-600 mt-1">内容详细完整，包含关键词和具体数据，有照片佐证</p>
+                        </div>
+                        <div>
+                            <span class="font-bold text-yellow-600">🟡 警告 (60-79分)</span>
+                            <p class="text-gray-600 mt-1">内容较简单，缺少关键信息或数据，建议补充完善</p>
+                        </div>
+                        <div>
+                            <span class="font-bold text-red-600">🔴 严重 (0-59分)</span>
+                            <p class="text-gray-600 mt-1">内容过于简单或未填写，不符合操作标准，需要重新填写</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 任务详情 Modal -->
+<div id="taskModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="closeModal(event)">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl m-4 fade-in" onclick="event.stopPropagation()">
+        <div class="bg-green-600 text-white p-4 rounded-t-lg">
+            <h3 class="text-xl font-bold" id="modalTitle"></h3>
+        </div>
+        <div class="p-6 max-h-[70vh] overflow-y-auto">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">截止日期</label>
+                    <p id="modalDeadline" class="text-gray-600"></p>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">操作标准</label>
+                    <p id="modalStandard" class="text-gray-600 whitespace-pre-wrap"></p>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">操作要点</label>
+                    <p id="modalPoints" class="text-gray-600 whitespace-pre-wrap"></p>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">检查要点</label>
+                    <p id="modalCheck" class="text-gray-600 whitespace-pre-wrap"></p>
+                </div>
+                <div id="operationSection">
+                    <label class="block text-gray-700 font-bold mb-2">操作内容</label>
+                    <textarea id="operationContent" 
+                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                              rows="4" placeholder="请填写操作内容..."></textarea>
+                </div>
+                <div id="photoSection">
+                    <label class="block text-gray-700 font-bold mb-2">上传图片</label>
+                    <input type="file" id="photoUpload" accept="image/*" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <p id="photoName" class="text-sm text-gray-500 mt-2"></p>
+                </div>
+                <div id="completedInfo" class="hidden">
+                    <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <p class="text-green-700"><i class="fas fa-check-circle mr-2"></i>任务已完成</p>
+                        <p class="text-sm text-gray-600 mt-2" id="completedContent"></p>
+                        <p class="text-sm text-gray-600 mt-1" id="completedPhoto"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="p-4 border-t flex justify-end gap-2">
+            <button onclick="closeTaskModal()" 
+                    class="px-6 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition">
+                取消
+            </button>
+            <button id="submitBtn" onclick="submitTask()" 
+                    class="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition">
+                <i class="fas fa-check mr-2"></i>提交
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== 全局变量 ====================
+let currentUser = null;
+let currentPlotId = null;
+let currentTaskId = null;
+let ganttChartInstance = null;
+
+// ==================== 任务模板数据 ====================
+const TASK_TEMPLATES = [
+    {id: 1, name: "土壤春整地-耕作深度控制", period: "土壤春整", deadline: "2026-04-05", standard: "浅耕15-20cm，深耕25-30cm（每2-3年1次）", points: "土壤化冻深度达10-15cm时抢墒作业", check: "每作业100亩检查1次耕作深度"},
+    {id: 2, name: "土壤春整地-土壤细碎处理", period: "土壤春整", deadline: "2026-04-08", standard: "随耕随耙1-2遍，土壤颗粒直径≤2cm", points: "使用圆盘耙进行耙地作业", check: "随机选取5个检测点测量"},
+    {id: 3, name: "土壤春整地-起垄作业", period: "土壤春整", deadline: "2026-04-10", standard: "垄距60-70cm，垄高15-20cm", points: "使用起垄机精准控制", check: "每地块测量3次，误差±2cm内"},
+    {id: 4, name: "土壤春整地-镇压作业", period: "土壤春整", deadline: "2026-04-12", standard: "土壤含水量18%-22%时镇压", points: "根据土壤墒情调整镇压强度", check: "土壤容重1.2-1.3g/cm³"},
+    {id: 5, name: "选种-品种筛选", period: "选种", deadline: "2026-03-15", standard: "选择经审定的品种，积温2300-2500℃", points: "建立品种评价档案", check: "核查品种审定证书"},
+    {id: 6, name: "选种-种子质量检测", period: "选种", deadline: "2026-03-20", standard: "纯度≥97%，发芽率≥90%", points: "随机抽取种子样本检测", check: "每批次至少检测3个样本"},
+    {id: 7, name: "种子入库-库房准备", period: "种子入库", deadline: "2026-03-08", standard: "库房清洁无异味无虫鼠害", points: "入库前彻底清理消毒", check: "检查库房消毒记录"},
+    {id: 8, name: "种子入库-质量验收", period: "种子入库", deadline: "2026-03-10", standard: "种子水分≤14%，无霉变无虫蛀", points: "现场抽样检测", check: "填写《种子入库记录表》"},
+    {id: 9, name: "种子储存-温湿度监控", period: "种子储存", deadline: "2026-03-31", standard: "温度≤25℃，湿度≤60%", points: "每月检查库房温湿度", check: "填写《温湿度记录表》"},
+    {id: 10, name: "种子储存-安全防护", period: "种子储存", deadline: "2026-03-31", standard: "无鼠虫害，无霉变发芽", points: "放置防虫鼠药剂", check: "每周检查1次种子外观"},
+    {id: 11, name: "种子播前检验-抽样准备", period: "播前检验", deadline: "2026-04-15", standard: "每批次抽取3个样本，每个50粒", points: "不同部位随机取样", check: "确保抽样随机性"},
+    {id: 12, name: "种子播前检验-发芽率测试", period: "播前检验", deadline: "2026-04-18", standard: "发芽率≥90%，发芽势≥80%", points: "培养皿法，温度25℃", check: "每天记录发芽数量"},
+    {id: 13, name: "种子筛选-机械筛选", period: "种子筛选", deadline: "2026-04-20", standard: "筛选后净度≥99%", points: "使用专用种子筛选机", check: "筛选后抽样检测净度"},
+    {id: 14, name: "种子筛选-人工拣选", period: "种子筛选", deadline: "2026-04-22", standard: "无棣粒、无异色粒、无畸形粒", points: "人工辅助剔除不合格种子", check: "不合格率控制在1%以内"},
+    {id: 15, name: "隔离区规划-空间隔离设置", period: "隔离区规划", deadline: "2026-04-22", standard: "距普通玉米田500米以上", points: "在地图上明确标注", check: "实地测量隔离距离"},
+    {id: 16, name: "肥料准备-肥料采购验收", period: "肥料准备", deadline: "2026-04-15", standard: "肥料符合国家标准", points: "核对数量规格生产日期", check: "抽样送检有效成分"},
+    {id: 17, name: "肥料准备-专用库房储存", period: "肥料准备", deadline: "2026-04-18", standard: "湿度≤60%，通风良好", points: "分类存放不同肥料", check: "填写《肥料储存记录表》"},
+    {id: 18, name: "播前准备-施肥量校准", period: "播前准备", deadline: "2026-04-20", standard: "施肥量误差≤±5%", points: "调整施肥机构", check: "收集10米距离施肥量"},
+    {id: 19, name: "播前准备-地温测量", period: "播前准备", deadline: "2026-04-22", standard: "5-10cm土层地温≥8-10℃", points: "每日上午9点测量", check: "填写《地温墒情监测记录》"},
+    {id: 20, name: "播前准备-墒情检测", period: "播前准备", deadline: "2026-04-23", standard: "土壤含水量18%-22%", points: "田间取土验墒", check: "每地块5个检测点"},
+    {id: 21, name: "播前准备-机械检查", period: "播前准备", deadline: "2026-04-24", standard: "播种机各部件完好", points: "检查播种盘传动系统", check: "空机运转测试"},
+    {id: 22, name: "播种作业-播种深度控制", period: "播种期", deadline: "2026-05-05", standard: "播种深度3-5cm", points: "根据墒情调整深度", check: "每作业50亩检查1次"},
+    {id: 23, name: "播种作业-播种量校准", period: "播种期", deadline: "2026-05-05", standard: "播种量误差≤±3%", points: "试播100米统计出苗数", check: "计算实际播种量"},
+    {id: 24, name: "播种作业-株距控制", period: "播种期", deadline: "2026-05-05", standard: "株距25-30cm", points: "监控播种机株距设置", check: "测量10个株距点"},
+    {id: 25, name: "播种作业-施肥位置控制", period: "播种期", deadline: "2026-05-05", standard: "种肥隔离5-8cm", points: "调整施肥管位置", check: "开挖检查施肥位置"},
+    {id: 26, name: "播种作业-作业记录", period: "播种期", deadline: "2026-05-08", standard: "记录详细准确可追溯", points: "填写《播种作业记录表》", check: "每日核对记录数据"},
+    {id: 27, name: "播种作业-镇压作业", period: "播种期", deadline: "2026-05-08", standard: "镇压后紧实度1.2-1.3g/cm³", points: "根据墒情调整压力", check: "手握成团落地可散"},
+    {id: 28, name: "苗前封闭-除草剂选择", period: "苗前封闭", deadline: "2026-05-10", standard: "选择对黏玉米安全的除草剂", points: "查看农药登记证", check: "核对适用作物"},
+    {id: 29, name: "苗前封闭-除草剂施用", period: "苗前封闭", deadline: "2026-05-12", standard: "杂草防治效果≥90%", points: "晴朗无风天气施药", check: "施药后7天检查效果"},
+    {id: 30, name: "苗期管理-时间隔离确认", period: "苗期管理", deadline: "2026-05-15", standard: "与普通玉米错开20-30天", points: "调查周边玉米种植情况", check: "记录周边播种时间"},
+    {id: 31, name: "苗期管理-苗后除草剂选择", period: "苗期管理", deadline: "2026-05-25", standard: "选择对黏玉米安全的除草剂", points: "根据杂草种类选择", check: "核对除草剂使用时期"},
+    {id: 32, name: "苗期管理-苗后除草剂施用", period: "苗期管理", deadline: "2026-05-28", standard: "杂草防治效果≥90%", points: "玉米3-5叶期施药", check: "施药后7天检查"},
+    {id: 33, name: "苗期管理-病害监测", period: "苗期管理", deadline: "2026-06-10", standard: "发病率控制在5%以内", points: "定期田间巡查", check: "每地块10个观察点"},
+    {id: 34, name: "苗期管理-虫害监测", period: "苗期管理", deadline: "2026-06-10", standard: "虫害株率控制在3%以内", points: "检查心叶根部", check: "五点取样法调查"},
+    {id: 35, name: "苗期管理-化学防治措施", period: "苗期管理", deadline: "2026-06-15", standard: "选择低毒低残留农药", points: "精准施药", check: "记录用药时间剂量"},
+    {id: 36, name: "苗期管理-无人机施药", period: "苗期管理", deadline: "2026-06-15", standard: "飞行速度3-7米/秒", points: "保持匀速直线飞行", check: "防效应达85%以上"},
+    {id: 37, name: "中耕作业", period: "苗期管理", deadline: "2026-06-20", standard: "中耕深度8-12cm", points: "使用中耕机作业", check: "损伤率控制在5%以内"},
+    {id: 38, name: "苗期追肥", period: "苗期管理", deadline: "2026-06-22", standard: "亩施尿素20-25kg", points: "结合中耕追肥", check: "检查施肥深度均匀度"},
+    {id: 39, name: "化控防倒-化控剂选择", period: "苗期管理", deadline: "2026-06-25", standard: "选择安全化控剂", points: "查看产品使用说明", check: "核对适用作物"},
+    {id: 40, name: "化控防倒-化控剂施用", period: "苗期管理", deadline: "2026-06-28", standard: "株高控制在2.0-2.5m", points: "晴朗无风天气施药", check: "15天后测量株高"},
+    {id: 41, name: "玉米螟防治-虫情监测", period: "苗期管理", deadline: "2026-06-30", standard: "卵块发现率≤10%", points: "定期田间巡查", check: "每地块检查20株"},
+    {id: 42, name: "玉米螟防治-化学防治", period: "苗期管理", deadline: "2026-07-03", standard: "幼虫防治效果≥90%", points: "无人机精准施药", check: "安全间隔期≥15天"},
+    {id: 43, name: "穗期管理-灌溉时机判断", period: "穗期管理", deadline: "2026-07-15", standard: "土壤含水量70%-80%", points: "土壤墒情检测", check: "定期检测含水量"},
+    {id: 44, name: "穗期管理-灌溉作业", period: "穗期管理", deadline: "2026-07-18", standard: "湿润深度30-40cm", points: "采用滴灌或喷灌", check: "检查土壤湿润深度"},
+    {id: 45, name: "采收监测-外观检测", period: "穗期管理", deadline: "2026-08-05", standard: "花丝变深褐色", points: "随机选取果穗", check: "每地块选取30个果穗"},
+    {id: 46, name: "采收监测-籽粒检测", period: "穗期管理", deadline: "2026-08-07", standard: "籽粒饱满呈淡黄色", points: "用指甲轻掐籽粒", check: "每地块检测20个果穗"},
+    {id: 47, name: "安全间隔期-施药记录核查", period: "穗期管理", deadline: "2026-08-08", standard: "施药至采收间隔≥15天", points: "查阅病虫害防治记录", check: "计算安全间隔期"},
+    {id: 48, name: "安全间隔期-延迟采收处理", period: "穗期管理", deadline: "2026-08-10", standard: "确保所有地块达标", points: "标记间隔期不足地块", check: "记录延迟采收信息"},
+    {id: 49, name: "采后处理-及时预冷", period: "收获管理", deadline: "2026-08-15", standard: "4小时内降至0-4℃", points: "使用预冷设备快速降温", check: "记录预冷时间温度"},
+    {id: 50, name: "采后处理-分级包装", period: "收获管理", deadline: "2026-08-16", standard: "按大小成熟度分级", points: "使用透气性好的包装", check: "抽样检查分级准确性"},
+    {id: 51, name: "采后处理-运输管理", period: "收获管理", deadline: "2026-08-17", standard: "保持温度0-4℃", points: "全程监控运输温度", check: "记录运输信息"},
+    {id: 52, name: "采后处理-质量追溯", period: "收获管理", deadline: "2026-08-17", standard: "建立质量追溯体系", points: "填写《采后处理记录》", check: "核对记录完整性"},
+    {id: 53, name: "田间清理-秸秆清理", period: "收获管理", deadline: "2026-09-05", standard: "秸秆清理干净无残留", points: "秸秆粉碎还田", check: "检查秸秆残留情况"},
+    {id: 54, name: "田间清理-残膜回收", period: "收获管理", deadline: "2026-09-07", standard: "残膜回收率≥95%", points: "人工或机械回收", check: "计算残膜回收率"},
+    {id: 55, name: "田间清理-农药包装回收", period: "收获管理", deadline: "2026-09-08", standard: "回收率100%", points: "全面收集农药包装", check: "检查是否有遗漏"},
+    {id: 56, name: "土壤秋整地-深耕作业", period: "秋整地", deadline: "2026-10-05", standard: "深耕25-30cm", points: "使用翻转犁深耕", check: "每100亩检查1次"},
+    {id: 57, name: "土壤秋整地-秸秆还田", period: "秋整地", deadline: "2026-10-05", standard: "秸秆粉碎长度≤10cm", points: "随深耕掩埋入土", check: "检查掩埋深度≥15cm"},
+    {id: 58, name: "土壤秋整地-耙耢镇压", period: "秋整地", deadline: "2026-10-15", standard: "土壤细碎度≤3cm", points: "耙耢2-3遍", check: "检查垄形质量"},
+    {id: 59, name: "数据归档-资料整理", period: "总结归纳", deadline: "2026-10-25", standard: "整理全年生产记录", points: "按地块分类归档", check: "核对记录完整性"},
+    {id: 60, name: "数据归档-生产总结", period: "总结归纳", deadline: "2026-10-30", standard: "形成年度总结报告", points: "召开生产总结会", check: "制定下年度计划"}
+];
+
+// ==================== 初始化数据 ====================
+function initData() {
+    if (!localStorage.getItem('cornPlatformData')) {
+        const data = {
+            currentDate: '2026-05-10',
+            users: [
+                { username: 'admin', role: 'manager' }
+            ],
+            plots: []
+        };
+        
+        // 生成20个操作员
+        for (let i = 1; i <= 20; i++) {
+            data.users.push({ username: `op${i}`, role: 'operator', plotId: i });
+        }
+        
+        // 生成20个地块
+        for (let i = 1; i <= 20; i++) {
+            const plot = {
+                id: i,
+                name: `地块${String(i).padStart(2, '0')}`,
+                score: 100,
+                warnings: { yellow: 0, orange: 0, red: 0 },
+                tasks: []
+            };
+            
+            // 为每个地块生成60个任务
+            const currentDate = new Date('2026-05-10');
+            
+            // 为每个地块设置不同的完成率，让数据更真实
+            // 地块1-15: 优秀地块，完成率88-96%
+            // 地块16-18: 良好地块，完成率75-85%
+            // 地块19-20: 需要改进，完成率60-75%
+            let baseCompletionRate;
+            if (i <= 15) {
+                baseCompletionRate = 0.88 + Math.random() * 0.08; // 88-96%
+            } else if (i <= 18) {
+                baseCompletionRate = 0.75 + Math.random() * 0.10; // 75-85%
+            } else {
+                baseCompletionRate = 0.60 + Math.random() * 0.15; // 60-75%
+            }
+            
+            TASK_TEMPLATES.forEach((template, index) => {
+                const task = {
+                    id: `${i}-${index + 1}`,
+                    name: template.name,
+                    period: template.period,
+                    deadline: template.deadline,
+                    standard: template.standard,
+                    points: template.points,
+                    check: template.check,
+                    status: 'pending',
+                    score_deducted: 0,
+                    operation_content: '',
+                    photo_name: ''
+                };
+                
+                // 如果任务截止日期在当前日期之前，根据地块完成率随机设置为已完成
+                const deadline = new Date(template.deadline);
+                if (deadline < currentDate) {
+                    if (Math.random() < baseCompletionRate) {
+                        task.status = 'completed';
+                        task.operation_content = `已按时完成${template.name}的相关操作`;
+                        task.photo_name = `photo_${i}_${index + 1}.jpg`;
+                    }
+                }
+                
+                plot.tasks.push(task);
+            });
+            
+            // 计算预警和扣分
+            updatePlotWarnings(plot);
+            data.plots.push(plot);
+        }
+        
+        localStorage.setItem('cornPlatformData', JSON.stringify(data));
+    }
+}
+
+// ==================== 更新地块预警 ====================
+function updatePlotWarnings(plot) {
+    const currentDate = new Date('2026-05-10');
+    plot.warnings = { yellow: 0, orange: 0, red: 0 };
+    plot.score = 100;
+    
+    plot.tasks.forEach(task => {
+        if (task.status === 'completed') return;
+        
+        const deadline = new Date(task.deadline);
+        const diffDays = Math.ceil((deadline - currentDate) / (1000 * 60 * 60 * 24));
+        
+        if (diffDays < 0) {
+            // 逾期
+            task.status = 'overdue';
+            const overdueDays = Math.abs(diffDays);
+            task.score_deducted = Math.min(overdueDays * 2, 10);
+            plot.score -= task.score_deducted;
+            plot.warnings.red++;
+        } else if (diffDays <= 2) {
+            // 红色预警
+            plot.warnings.red++;
+        } else if (diffDays <= 5) {
+            // 橙色预警
+            plot.warnings.orange++;
+        } else if (diffDays <= 7) {
+            // 黄色预警
+            plot.warnings.yellow++;
+        }
+    });
+}
+
+// ==================== 登录 ====================
+function login() {
+    const username = document.getElementById('usernameInput').value.trim();
+    if (!username) {
+        alert('请输入用户名');
+        return;
+    }
+    
+    const data = getData();
+    const user = data.users.find(u => u.username === username);
+    
+    if (!user) {
+        alert('用户不存在');
+        return;
+    }
+    
+    currentUser = user;
+    document.getElementById('loginPage').classList.add('hidden');
+    
+    if (user.role === 'manager') {
+        showManagerPage();
+    } else {
+        currentPlotId = user.plotId;
+        showOperatorPage();
+    }
+}
+
+// ==================== 退出登录 ====================
+function logout() {
+    currentUser = null;
+    currentPlotId = null;
+    document.getElementById('operatorPage').classList.add('hidden');
+    document.getElementById('managerPage').classList.add('hidden');
+    document.getElementById('plotDetailPage').classList.add('hidden');
+    document.getElementById('loginPage').classList.remove('hidden');
+    document.getElementById('usernameInput').value = '';
+}
+
+// ==================== 获取数据 ====================
+function getData() {
+    return JSON.parse(localStorage.getItem('cornPlatformData'));
+}
+
+// ==================== 保存数据 ====================
+function saveData(data) {
+    localStorage.setItem('cornPlatformData', JSON.stringify(data));
+}
+
+// ==================== 操作端页面 ====================
+function showOperatorPage() {
+    document.getElementById('operatorPage').classList.remove('hidden');
+    const data = getData();
+    const plot = data.plots.find(p => p.id === currentPlotId);
+    
+    document.getElementById('operatorPlotName').textContent = plot.name;
+    renderTaskList(plot.tasks);
+}
+
+// ==================== 渲染任务列表 ====================
+function renderTaskList(tasks) {
+    const taskList = document.getElementById('taskList');
+    taskList.innerHTML = '';
+    
+    // 按截止日期排序
+    const sortedTasks = [...tasks].sort((a, b) => {
+        return new Date(a.deadline) - new Date(b.deadline);
+    });
+    
+    sortedTasks.forEach((task, index) => {
+        const card = createTaskCard(task, index);
+        taskList.appendChild(card);
+    });
+}
+
+// ==================== 创建任务卡片 ====================
+function createTaskCard(task, index) {
+    const div = document.createElement('div');
+    div.className = 'bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition cursor-pointer border-l-4';
+    
+    let statusClass = 'bg-gray-200 text-gray-700';
+    let statusIcon = 'fa-clock';
+    let statusText = '待办';
+    let borderColor = 'border-gray-300';
+    
+    if (task.status === 'completed') {
+        statusClass = 'bg-green-100 text-green-700';
+        statusIcon = 'fa-check-circle';
+        statusText = '已完成';
+        borderColor = 'border-green-500';
+    } else if (task.status === 'overdue') {
+        statusClass = 'bg-red-100 text-red-700';
+        statusIcon = 'fa-exclamation-circle';
+        statusText = `逾期 (-${task.score_deducted}分)`;
+        borderColor = 'border-red-500';
+    } else {
+        // 计算预警
+        const currentDate = new Date('2026-05-10');
+        const deadline = new Date(task.deadline);
+        const diffDays = Math.ceil((deadline - currentDate) / (1000 * 60 * 60 * 24));
+        
+        if (diffDays <= 2) {
+            statusClass = 'bg-red-100 text-red-700';
+            statusIcon = 'fa-exclamation';
+            statusText = `红色预警 (${diffDays}天)`;
+            borderColor = 'border-red-500';
+        } else if (diffDays <= 5) {
+            statusClass = 'bg-orange-100 text-orange-700';
+            statusIcon = 'fa-exclamation-triangle';
+            statusText = `橙色预警 (${diffDays}天)`;
+            borderColor = 'border-orange-500';
+        } else if (diffDays <= 7) {
+            statusClass = 'bg-yellow-100 text-yellow-700';
+            statusIcon = 'fa-exclamation-triangle';
+            statusText = `黄色预警 (${diffDays}天)`;
+            borderColor = 'border-yellow-500';
+        }
+    }
+    
+    div.className += ' ' + borderColor;
+    
+    div.innerHTML = `
+        <div class="flex items-center justify-between">
+            <div class="flex items-center flex-1">
+                <div class="bg-green-100 text-green-700 rounded-full w-8 h-8 flex items-center justify-center font-bold mr-3 flex-shrink-0">
+                    ${index + 1}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h3 class="font-bold text-base mb-1">${task.name}</h3>
+                    <div class="flex items-center gap-4 text-sm text-gray-600">
+                        <span><i class="fas fa-tag mr-1"></i>${task.period}</span>
+                        <span><i class="fas fa-clock mr-1"></i>${task.deadline}</span>
+                    </div>
+                </div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold ${statusClass} ml-3 flex-shrink-0">
+                <i class="fas ${statusIcon}"></i> ${statusText}
+            </span>
+        </div>
+    `;
+    
+    div.onclick = () => openTaskModal(task);
+    return div;
+}
+
+// ==================== 打开任务弹窗 ====================
+function openTaskModal(task) {
+    currentTaskId = task.id;
+    document.getElementById('modalTitle').textContent = task.name;
+    document.getElementById('modalDeadline').textContent = task.deadline;
+    document.getElementById('modalStandard').textContent = task.standard;
+    document.getElementById('modalPoints').textContent = task.points;
+    document.getElementById('modalCheck').textContent = task.check;
+    
+    if (task.status === 'completed') {
+        document.getElementById('operationSection').classList.add('hidden');
+        document.getElementById('photoSection').classList.add('hidden');
+        document.getElementById('submitBtn').classList.add('hidden');
+        document.getElementById('completedInfo').classList.remove('hidden');
+        document.getElementById('completedContent').textContent = `操作内容: ${task.operation_content}`;
+        document.getElementById('completedPhoto').textContent = `照片: ${task.photo_name || '无'}`;
+    } else {
+        document.getElementById('operationSection').classList.remove('hidden');
+        document.getElementById('photoSection').classList.remove('hidden');
+        document.getElementById('submitBtn').classList.remove('hidden');
+        document.getElementById('completedInfo').classList.add('hidden');
+        document.getElementById('operationContent').value = '';
+        document.getElementById('photoUpload').value = '';
+        document.getElementById('photoName').textContent = '';
+    }
+    
+    document.getElementById('taskModal').classList.remove('hidden');
+}
+
+// ==================== 关闭弹窗 ====================
+function closeModal(event) {
+    if (event.target.id === 'taskModal') {
+        closeTaskModal();
+    }
+}
+
+function closeTaskModal() {
+    document.getElementById('taskModal').classList.add('hidden');
+    currentTaskId = null;
+}
+
+// ==================== 提交任务 ====================
+function submitTask() {
+    const operationContent = document.getElementById('operationContent').value.trim();
+    if (!operationContent) {
+        alert('请填写操作内容');
+        return;
+    }
+    
+    const photoInput = document.getElementById('photoUpload');
+    const photoName = photoInput.files[0] ? photoInput.files[0].name : '';
+    
+    const data = getData();
+    const plot = data.plots.find(p => p.id === currentPlotId);
+    const task = plot.tasks.find(t => t.id === currentTaskId);
+    
+    const currentDate = new Date('2026-05-10');
+    const deadline = new Date(task.deadline);
+    
+    task.status = 'completed';
+    task.operation_content = operationContent;
+    task.photo_name = photoName;
+    
+    // 如果逾期提交，扣分
+    if (currentDate > deadline) {
+        const overdueDays = Math.ceil((currentDate - deadline) / (1000 * 60 * 60 * 24));
+        task.score_deducted = Math.min(overdueDays * 2, 10);
+    }
+    
+    updatePlotWarnings(plot);
+    saveData(data);
+    
+    closeTaskModal();
+    showOperatorPage();
+    
+    alert('提交成功！');
+}
+
+// ==================== 照片上传 ====================
+document.addEventListener('DOMContentLoaded', function() {
+    const photoUpload = document.getElementById('photoUpload');
+    if (photoUpload) {
+        photoUpload.addEventListener('change', function() {
+            const photoName = document.getElementById('photoName');
+            if (this.files[0]) {
+                photoName.textContent = `已选择: ${this.files[0].name}`;
+            } else {
+                photoName.textContent = '';
+            }
+        });
+    }
+});
+
+// ==================== 任务筛选 ====================
+function filterTasks() {
+    const searchText = document.getElementById('taskSearch').value.toLowerCase();
+    const filterValue = document.getElementById('taskFilter').value;
+    
+    const data = getData();
+    const plot = data.plots.find(p => p.id === currentPlotId);
+    
+    let filteredTasks = plot.tasks;
+    
+    if (searchText) {
+        filteredTasks = filteredTasks.filter(task => 
+            task.name.toLowerCase().includes(searchText) ||
+            task.period.toLowerCase().includes(searchText)
+        );
+    }
+    
+    if (filterValue !== 'all') {
+        const currentDate = new Date('2026-05-10');
+        
+        filteredTasks = filteredTasks.filter(task => {
+            if (filterValue === 'completed') {
+                return task.status === 'completed';
+            } else if (filterValue === 'overdue') {
+                return task.status === 'overdue';
+            } else if (filterValue === 'pending') {
+                return task.status === 'pending';
+            } else if (filterValue === 'warning') {
+                if (task.status === 'completed' || task.status === 'overdue') return false;
+                const deadline = new Date(task.deadline);
+                const diffDays = Math.ceil((deadline - currentDate) / (1000 * 60 * 60 * 24));
+                return diffDays <= 7;
+            }
+        });
+    }
+    
+    renderTaskList(filteredTasks);
+}
+
+// ==================== 管理端页面 ====================
+function showManagerPage() {
+    document.getElementById('managerPage').classList.remove('hidden');
+    const data = getData();
+    
+    // 更新所有地块的预警
+    data.plots.forEach(plot => updatePlotWarnings(plot));
+    saveData(data);
+    
+    // 计算总体统计
+    let totalScore = 0;
+    let totalYellow = 0;
+    let totalOrange = 0;
+    let totalRed = 0;
+    
+    data.plots.forEach(plot => {
+        totalScore += plot.score;
+        totalYellow += plot.warnings.yellow;
+        totalOrange += plot.warnings.orange;
+        totalRed += plot.warnings.red;
+    });
+    
+    document.getElementById('avgScore').textContent = (totalScore / data.plots.length).toFixed(1);
+    document.getElementById('yellowWarnings').textContent = totalYellow;
+    document.getElementById('orangeWarnings').textContent = totalOrange;
+    document.getElementById('redWarnings').textContent = totalRed;
+    
+    // 渲染地块表格
+    renderPlotTable(data.plots);
+}
+
+// ==================== 渲染地块表格 ====================
+function renderPlotTable(plots) {
+    const tbody = document.getElementById('plotTableBody');
+    tbody.innerHTML = '';
+    
+    plots.forEach(plot => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b hover:bg-gray-50';
+        
+        const scoreClass = plot.score < 90 ? 'text-red-600 font-bold' : 'text-gray-800';
+        
+        tr.innerHTML = `
+            <td class="px-4 py-3">${plot.id}</td>
+            <td class="px-4 py-3">${plot.name}</td>
+            <td class="px-4 py-3 text-center ${scoreClass}">${plot.score}</td>
+            <td class="px-4 py-3 text-center">
+                <span class="inline-block px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs mr-1">
+                    <i class="fas fa-exclamation-triangle"></i> ${plot.warnings.yellow}
+                </span>
+                <span class="inline-block px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs mr-1">
+                    <i class="fas fa-exclamation-circle"></i> ${plot.warnings.orange}
+                </span>
+                <span class="inline-block px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs">
+                    <i class="fas fa-exclamation"></i> ${plot.warnings.red}
+                </span>
+            </td>
+            <td class="px-4 py-3 text-center">
+                <button onclick="showPlotDetail(${plot.id})" 
+                        class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 transition">
+                    <i class="fas fa-eye mr-1"></i>查看详情
+                </button>
+            </td>
+        `;
+        
+        tbody.appendChild(tr);
+    });
+}
+
+// ==================== 显示地块详情 ====================
+function showPlotDetail(plotId) {
+    currentPlotId = plotId;
+    document.getElementById('managerPage').classList.add('hidden');
+    document.getElementById('plotDetailPage').classList.remove('hidden');
+    
+    const data = getData();
+    const plot = data.plots.find(p => p.id === plotId);
+    
+    document.getElementById('plotDetailTitle').innerHTML = `<i class="fas fa-map-marked-alt mr-2"></i>${plot.name}`;
+    document.getElementById('plotDetailScore').textContent = plot.score;
+    document.getElementById('plotDetailYellow').textContent = plot.warnings.yellow;
+    document.getElementById('plotDetailOrange').textContent = plot.warnings.orange;
+    document.getElementById('plotDetailRed').textContent = plot.warnings.red;
+    
+    renderGanttChart(plot.tasks);
+    renderPlotTaskList(plot.tasks);
+}
+
+// ==================== 返回管理端 ====================
+function backToManager() {
+    currentPlotId = null;
+    document.getElementById('plotDetailPage').classList.add('hidden');
+    document.getElementById('managerPage').classList.remove('hidden');
+    
+    if (ganttChartInstance) {
+        ganttChartInstance.destroy();
+        ganttChartInstance = null;
+    }
+}
+
+// ==================== 渲染甘特图 ====================
+function renderGanttChart(tasks) {
+    const canvas = document.getElementById('ganttChart');
+    const ctx = canvas.getContext('2d');
+    
+    if (ganttChartInstance) {
+        ganttChartInstance.destroy();
+    }
+    
+    // 按时期分组统计
+    const periods = {};
+    tasks.forEach(task => {
+        if (!periods[task.period]) {
+            periods[task.period] = { total: 0, completed: 0 };
+        }
+        periods[task.period].total++;
+        if (task.status === 'completed') {
+            periods[task.period].completed++;
+        }
+    });
+    
+    const labels = Object.keys(periods);
+    const completionData = labels.map(label => {
+        const p = periods[label];
+        return ((p.completed / p.total) * 100).toFixed(1);
+    });
+    
+    ganttChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: '完成率 (%)',
+                data: completionData,
+                backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                borderColor: 'rgba(34, 197, 94, 1)',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `完成率: ${context.parsed.x}%`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                },
+                y: {
+                    ticks: {
+                        autoSkip: false,
+                        font: {
+                            size: 12
+                        }
+                    }
+                }
+            },
+            layout: {
+                padding: {
+                    left: 10,
+                    right: 10,
+                    top: 10,
+                    bottom: 10
+                }
+            }
+        }
+    });
+}
+
+// ==================== 渲染地块任务列表 ====================
+function renderPlotTaskList(tasks) {
+    const container = document.getElementById('plotTaskList');
+    container.innerHTML = '';
+    
+    tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'border-l-4 p-4 rounded bg-gray-50';
+        
+        let borderColor = 'border-gray-300';
+        let statusBadge = '<span class="px-2 py-1 bg-gray-200 text-gray-700 rounded text-xs">待办</span>';
+        
+        if (task.status === 'completed') {
+            borderColor = 'border-green-500';
+            statusBadge = '<span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs"><i class="fas fa-check-circle"></i> 已完成</span>';
+        } else if (task.status === 'overdue') {
+            borderColor = 'border-red-500';
+            statusBadge = `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs"><i class="fas fa-exclamation-circle"></i> 逾期 (-${task.score_deducted}分)</span>`;
+        } else {
+            const currentDate = new Date('2026-05-10');
+            const deadline = new Date(task.deadline);
+            const diffDays = Math.ceil((deadline - currentDate) / (1000 * 60 * 60 * 24));
+            
+            if (diffDays <= 2) {
+                borderColor = 'border-red-500';
+                statusBadge = `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs"><i class="fas fa-exclamation"></i> 红色预警 (${diffDays}天)</span>`;
+            } else if (diffDays <= 5) {
+                borderColor = 'border-orange-500';
+                statusBadge = `<span class="px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs"><i class="fas fa-exclamation-triangle"></i> 橙色预警 (${diffDays}天)</span>`;
+            } else if (diffDays <= 7) {
+                borderColor = 'border-yellow-500';
+                statusBadge = `<span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs"><i class="fas fa-exclamation-triangle"></i> 黄色预警 (${diffDays}天)</span>`;
+            }
+        }
+        
+        div.className += ' ' + borderColor;
+        
+        div.innerHTML = `
+            <div class="flex justify-between items-start mb-2">
+                <h4 class="font-bold text-lg">${task.name}</h4>
+                ${statusBadge}
+            </div>
+            <p class="text-sm text-gray-600 mb-1"><i class="fas fa-calendar-alt mr-2"></i>截止: ${task.deadline}</p>
+            <p class="text-sm text-gray-600"><i class="fas fa-tag mr-2"></i>阶段: ${task.period}</p>
+        `;
+        
+        container.appendChild(div);
+    });
+}
+
+// ==================== 任务对比功能 ====================
+let currentComparisonTaskIndex = null;
+
+// ==================== 操作内容质量评估 ====================
+function evaluateContentQuality(content, template, hasPhoto) {
+    if (!content || content.trim() === '') {
+        return { score: 0, level: 'severe', label: '未填写', color: 'red' };
+    }
+    
+    let score = 0;
+    const contentLower = content.toLowerCase();
+    
+    // 1. 基础分：字数评估 (最高60分)
+    const length = content.length;
+    if (length < 20) {
+        score += 20; // 内容过少
+    } else if (length < 50) {
+        score += 40; // 内容较少
+    } else if (length < 100) {
+        score += 50; // 内容适中
+    } else {
+        score += 60; // 内容详细
+    }
+    
+    // 2. 关键词匹配 (最高20分)
+    const keywords = extractKeywords(template);
+    let keywordMatchCount = 0;
+    keywords.forEach(keyword => {
+        if (contentLower.includes(keyword.toLowerCase())) {
+            keywordMatchCount++;
+        }
+    });
+    const keywordScore = Math.min(20, keywordMatchCount * 5);
+    score += keywordScore;
+    
+    // 3. 是否包含数据/数字 (10分)
+    const hasNumbers = /\d+/.test(content);
+    if (hasNumbers) {
+        score += 10;
+    }
+    
+    // 4. 是否有照片 (10分)
+    if (hasPhoto) {
+        score += 10;
+    }
+    
+    // 限制最高分100
+    score = Math.min(100, score);
+    
+    // 根据分数确定等级
+    let level, label, color;
+    if (score >= 80) {
+        level = 'excellent';
+        label = '优秀';
+        color = 'green';
+    } else if (score >= 60) {
+        level = 'warning';
+        label = '警告';
+        color = 'yellow';
+    } else {
+        level = 'severe';
+        label = '严重';
+        color = 'red';
+    }
+    
+    return { score, level, label, color };
+}
+
+// 从任务模板中提取关键词
+function extractKeywords(template) {
+    const keywords = [];
+    
+    // 从操作标准中提取关键词
+    const standardWords = template.standard.match(/[\u4e00-\u9fa5]+/g) || [];
+    standardWords.forEach(word => {
+        if (word.length >= 2 && word.length <= 6) {
+            keywords.push(word);
+        }
+    });
+    
+    // 从操作要点中提取关键词
+    const pointsWords = template.points.match(/[\u4e00-\u9fa5]+/g) || [];
+    pointsWords.forEach(word => {
+        if (word.length >= 2 && word.length <= 6) {
+            keywords.push(word);
+        }
+    });
+    
+    // 去重并返回前10个关键词
+    return [...new Set(keywords)].slice(0, 10);
+}
+
+function showTaskComparison() {
+    document.getElementById('managerPage').classList.add('hidden');
+    document.getElementById('taskComparisonPage').classList.remove('hidden');
+    
+    // 初始化阶段筛选器
+    const periods = [...new Set(TASK_TEMPLATES.map(t => t.period))];
+    const periodFilter = document.getElementById('periodFilter');
+    periodFilter.innerHTML = '<option value="all">全部阶段</option>';
+    periods.forEach(period => {
+        const option = document.createElement('option');
+        option.value = period;
+        option.textContent = period;
+        periodFilter.appendChild(option);
+    });
+    
+    // 显示所有任务
+    filterTasksByPeriod();
+}
+
+function backToManagerFromComparison() {
+    document.getElementById('taskComparisonPage').classList.add('hidden');
+    document.getElementById('managerPage').classList.remove('hidden');
+    document.getElementById('comparisonResult').classList.add('hidden');
+    currentComparisonTaskIndex = null;
+}
+
+function filterTasksByPeriod() {
+    const periodFilter = document.getElementById('periodFilter').value;
+    const searchText = document.getElementById('comparisonTaskSearch').value.toLowerCase();
+    
+    let filteredTasks = TASK_TEMPLATES;
+    
+    if (periodFilter !== 'all') {
+        filteredTasks = filteredTasks.filter(t => t.period === periodFilter);
+    }
+    
+    if (searchText) {
+        filteredTasks = filteredTasks.filter(t => 
+            t.name.toLowerCase().includes(searchText)
+        );
+    }
+    
+    renderComparisonTaskList(filteredTasks);
+}
+
+function renderComparisonTaskList(tasks) {
+    const container = document.getElementById('comparisonTaskList');
+    container.innerHTML = '';
+    
+    if (tasks.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">没有找到匹配的任务</p>';
+        return;
+    }
+    
+    tasks.forEach((task, index) => {
+        const taskIndex = TASK_TEMPLATES.findIndex(t => t.id === task.id);
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-3 border rounded-lg hover:bg-blue-50 cursor-pointer transition';
+        div.onclick = () => showTaskComparisonDetail(taskIndex);
+        
+        div.innerHTML = `
+            <div class="flex items-center flex-1">
+                <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold mr-3">
+                    ${taskIndex + 1}
+                </span>
+                <div>
+                    <p class="font-bold">${task.name}</p>
+                    <p class="text-sm text-gray-600">
+                        <i class="fas fa-tag mr-1"></i>${task.period} 
+                        <i class="fas fa-clock ml-3 mr-1"></i>${task.deadline}
+                    </p>
+                </div>
+            </div>
+            <button class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition text-sm">
+                <i class="fas fa-eye mr-1"></i>查看对比
+            </button>
+        `;
+        
+        container.appendChild(div);
+    });
+}
+
+function showTaskComparisonDetail(taskIndex) {
+    currentComparisonTaskIndex = taskIndex;
+    const template = TASK_TEMPLATES[taskIndex];
+    const data = getData();
+    
+    // 显示任务标题
+    document.getElementById('comparisonTaskTitle').innerHTML = `
+        <i class="fas fa-clipboard-check mr-2"></i>${template.name}
+        <span class="text-sm font-normal text-gray-500 ml-3">
+            <i class="fas fa-calendar-alt mr-1"></i>${template.deadline}
+        </span>
+    `;
+    
+    // 统计数据
+    let completedCount = 0;
+    let pendingCount = 0;
+    let overdueCount = 0;
+    let totalQualityScore = 0;
+    let excellentCount = 0;
+    let warningCount = 0;
+    let severeCount = 0;
+    
+    const comparisonData = data.plots.map(plot => {
+        const task = plot.tasks[taskIndex];
+        
+        // 状态统计
+        if (task.status === 'completed') completedCount++;
+        else if (task.status === 'overdue') overdueCount++;
+        else pendingCount++;
+        
+        // 质量评估（仅对已完成的任务）
+        let qualityEval = null;
+        if (task.status === 'completed') {
+            qualityEval = evaluateContentQuality(
+                task.operation_content,
+                template,
+                !!task.photo_name
+            );
+            totalQualityScore += qualityEval.score;
+            
+            if (qualityEval.level === 'excellent') excellentCount++;
+            else if (qualityEval.level === 'warning') warningCount++;
+            else if (qualityEval.level === 'severe') severeCount++;
+        }
+        
+        return {
+            plotName: plot.name,
+            plotId: plot.id,
+            task: task,
+            qualityEval: qualityEval
+        };
+    });
+    
+    const completionRate = ((completedCount / 20) * 100).toFixed(1);
+    const avgQualityScore = completedCount > 0 ? 
+        (totalQualityScore / completedCount).toFixed(0) : 0;
+    
+    // 更新统计显示
+    document.getElementById('completedCount').textContent = completedCount;
+    document.getElementById('pendingCount').textContent = pendingCount;
+    document.getElementById('overdueCount').textContent = overdueCount;
+    document.getElementById('completionRate').textContent = completionRate + '%';
+    document.getElementById('avgQualityScore').textContent = avgQualityScore;
+    
+    // 更新质量预警统计
+    document.getElementById('excellentCount').textContent = excellentCount;
+    document.getElementById('warningCount').textContent = warningCount;
+    document.getElementById('severeCount').textContent = severeCount;
+    
+    // 渲染对比表格
+    renderComparisonTable(comparisonData, template);
+    
+    // 显示结果区域
+    document.getElementById('comparisonResult').classList.remove('hidden');
+    
+    // 滚动到结果区域
+    document.getElementById('comparisonResult').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderComparisonTable(comparisonData, template) {
+    const tbody = document.getElementById('comparisonTableBody');
+    tbody.innerHTML = '';
+    
+    comparisonData.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b hover:bg-gray-50';
+        
+        let statusBadge = '';
+        let rowClass = '';
+        
+        if (item.task.status === 'completed') {
+            statusBadge = '<span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold"><i class="fas fa-check-circle"></i> 已完成</span>';
+        } else if (item.task.status === 'overdue') {
+            statusBadge = `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold"><i class="fas fa-exclamation-circle"></i> 逾期</span>`;
+            rowClass = 'bg-red-50';
+        } else {
+            const currentDate = new Date('2026-05-10');
+            const deadline = new Date(template.deadline);
+            const diffDays = Math.ceil((deadline - currentDate) / (1000 * 60 * 60 * 24));
+            
+            if (diffDays <= 2) {
+                statusBadge = `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold"><i class="fas fa-exclamation"></i> 红色预警</span>`;
+                rowClass = 'bg-red-50';
+            } else if (diffDays <= 5) {
+                statusBadge = `<span class="px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs font-bold"><i class="fas fa-exclamation-triangle"></i> 橙色预警</span>`;
+                rowClass = 'bg-orange-50';
+            } else if (diffDays <= 7) {
+                statusBadge = `<span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs font-bold"><i class="fas fa-exclamation-triangle"></i> 黄色预警</span>`;
+                rowClass = 'bg-yellow-50';
+            } else {
+                statusBadge = '<span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-bold"><i class="fas fa-clock"></i> 待办</span>';
+            }
+        }
+        
+        // 质量评分显示
+        let qualityBadge = '<span class="text-gray-400 text-xs">未评估</span>';
+        if (item.qualityEval) {
+            const qe = item.qualityEval;
+            let icon = '';
+            if (qe.level === 'excellent') {
+                icon = '<i class="fas fa-check-circle"></i>';
+                qualityBadge = `
+                    <div class="flex flex-col items-center">
+                        <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">
+                            ${icon} ${qe.score}分
+                        </span>
+                        <span class="text-xs text-green-600 mt-1">${qe.label}</span>
+                    </div>
+                `;
+            } else if (qe.level === 'warning') {
+                icon = '<i class="fas fa-exclamation-triangle"></i>';
+                qualityBadge = `
+                    <div class="flex flex-col items-center">
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-bold">
+                            ${icon} ${qe.score}分
+                        </span>
+                        <span class="text-xs text-yellow-600 mt-1">${qe.label}</span>
+                    </div>
+                `;
+                // 警告级别添加黄色背景
+                if (!rowClass) rowClass = 'bg-yellow-50';
+            } else if (qe.level === 'severe') {
+                icon = '<i class="fas fa-exclamation-circle"></i>';
+                qualityBadge = `
+                    <div class="flex flex-col items-center">
+                        <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold">
+                            ${icon} ${qe.score}分
+                        </span>
+                        <span class="text-xs text-red-600 mt-1">${qe.label}</span>
+                    </div>
+                `;
+                // 严重级别添加红色背景
+                if (!rowClass) rowClass = 'bg-red-50';
+            }
+        }
+        
+        tr.className += ' ' + rowClass;
+        
+        const operationContent = item.task.operation_content || '<span class="text-gray-400 italic">未填写</span>';
+        const photoInfo = item.task.photo_name ? 
+            `<span class="text-green-600 text-xs"><i class="fas fa-check-circle"></i> 已上传</span>` : 
+            '<span class="text-gray-400 text-xs"><i class="fas fa-times-circle"></i> 无</span>';
+        const scoreDeducted = item.task.score_deducted > 0 ? 
+            `<span class="text-red-600 font-bold">-${item.task.score_deducted}</span>` : 
+            '<span class="text-gray-400">0</span>';
+        
+        tr.innerHTML = `
+            <td class="px-3 py-3 font-bold sticky left-0 bg-white border-r">${item.plotName}</td>
+            <td class="px-3 py-3 text-center">${statusBadge}</td>
+            <td class="px-3 py-3 text-center">${qualityBadge}</td>
+            <td class="px-3 py-3 max-w-md">
+                <div class="text-sm">${operationContent}</div>
+            </td>
+            <td class="px-3 py-3 text-center">${photoInfo}</td>
+            <td class="px-3 py-3 text-center">${scoreDeducted}</td>
+        `;
+        
+        tbody.appendChild(tr);
+    });
+}
+
+function exportComparison() {
+    if (currentComparisonTaskIndex === null) return;
+    
+    const template = TASK_TEMPLATES[currentComparisonTaskIndex];
+    const data = getData();
+    
+    // 生成CSV内容
+    let csv = '\uFEFF'; // UTF-8 BOM for Excel
+    csv += `任务对比报告\n`;
+    csv += `任务名称,${template.name}\n`;
+    csv += `截止日期,${template.deadline}\n`;
+    csv += `操作标准,${template.standard}\n`;
+    csv += `操作要点,${template.points}\n`;
+    csv += `导出时间,${new Date().toLocaleString('zh-CN')}\n\n`;
+    csv += `地块,状态,质量评分,质量等级,操作内容,照片,扣分\n`;
+    
+    data.plots.forEach(plot => {
+        const task = plot.tasks[currentComparisonTaskIndex];
+        const status = task.status === 'completed' ? '已完成' : 
+                      task.status === 'overdue' ? '逾期' : '待办';
+        const content = task.operation_content || '未填写';
+        const photo = task.photo_name || '无';
+        const score = task.score_deducted || 0;
+        
+        // 质量评估
+        let qualityScore = '-';
+        let qualityLevel = '-';
+        if (task.status === 'completed') {
+            const qe = evaluateContentQuality(content, template, !!task.photo_name);
+            qualityScore = qe.score;
+            qualityLevel = qe.label;
+        }
+        
+        csv += `${plot.name},${status},${qualityScore},${qualityLevel},"${content.replace(/"/g, '""')}",${photo},-${score}\n`;
+    });
+    
+    // 下载文件
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `任务对比_${template.name}_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    
+    alert('对比报告已导出！包含质量评分数据');
+}
+
+// ==================== 重置数据 ====================
+function resetData() {
+    if (confirm('确定要重置所有数据吗？这将清除当前所有操作记录。')) {
+        localStorage.removeItem('cornPlatformData');
+        initData();
+        alert('数据已重置！现在可以重新登录查看。');
+        location.reload();
+    }
+}
+
+// ==================== 页面加载 ====================
+window.onload = function() {
+    initData();
+};
+</script>
+
+</body>
+</html>
